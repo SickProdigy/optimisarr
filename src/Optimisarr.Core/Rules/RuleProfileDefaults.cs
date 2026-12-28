@@ -106,7 +106,7 @@ public static class RuleProfileDefaults
         // Track cleanup: strips audio/subtitle tracks outside the kept languages via a
         // lossless stream copy. No codec, no CRF, and no target container — the output
         // keeps the source container so nothing but the unwanted tracks changes.
-        RuleProfile.TrackCleanup => new RuleSettings
+        RuleProfile.ScanOnly or RuleProfile.TrackCleanup => new RuleSettings
         {
             Profile = profile,
             TargetVideoCodec = null,

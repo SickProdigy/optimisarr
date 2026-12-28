@@ -282,6 +282,15 @@ export type Library = LibraryRules & {
   updatedAt: string
 }
 
+export type ProcessingProfile = {
+  name: string
+  preset: string
+  container: string | null
+  minimumBytes: number | null
+  audioLanguages: string | null
+  subtitleLanguages: string | null
+}
+
 export type SaveLibrary = LibraryRules & {
   name: string
   path: string
@@ -1607,6 +1616,12 @@ export const api = {
     request<{ hardware: HardwareCapability }>(`/api/system/hardware${refresh ? '?refresh=true' : ''}`).then(
       (r) => r.hardware
     ),
+
+  processingProfiles: () => request<ProcessingProfile[]>("/api/processing-profiles"),
+  saveProcessingProfile: (profile: ProcessingProfile) =>
+    request<void>("/api/processing-profiles", { method: "PUT", body: JSON.stringify(profile) }),
+  removeProcessingProfile: (name: string) =>
+    request<void>(`/api/processing-profiles?name=${encodeURIComponent(name)}`, { method: "DELETE" }),
 
   libraryOptions: () => request<LibraryOptions>('/api/library-options'),
   libraries: () => request<Library[]>('/api/libraries'),

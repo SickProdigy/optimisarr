@@ -133,6 +133,7 @@ export function presetName(profile: string, m: Messages): string {
     case 'ExperimentalAv1': return m.libraries.stop_efficiency
     case 'ScottsSettings': return m.libraries.stop_scotts
     case 'RemuxCleanup': return m.libraries.profile_remux_cleanup
+    case 'ScanOnly': return m.libraries.scan_only
     case 'TrackCleanup': return m.libraries.profile_track_cleanup
     default: return m.libraries.stop_balanced
   }
@@ -143,6 +144,10 @@ export function summariseLibrary(library: SaveLibrary, context: SummaryContext):
   const audio = isAudioLibrary(library.mediaType)
   const image = isImageLibrary(library.mediaType)
   const lines = [filesLine(library, context)]
+  if (library.ruleProfile === 'ScanOnly') {
+    const labels = context.m.libraries
+    return [...lines, { topic: 'schedule', title: labels.scan_only, text: labels.scan_hint, detail: null, tags: [] }]
+  }
   if (video) lines.push(videoLine(library, context))
   if (video || audio) lines.push(audioLine(library, context))
   if (image && library.ruleProfile !== 'TrackCleanup') lines.push(imagesLine(library, context))
@@ -156,7 +161,7 @@ export function summariseLibrary(library: SaveLibrary, context: SummaryContext):
  * what is reported.
  */
 export function encodesVideo(library: SaveLibrary): boolean {
-  if (!isVideoLibrary(library.mediaType) || library.ruleProfile === 'TrackCleanup') return false
+  if (!isVideoLibrary(library.mediaType) || library.ruleProfile === 'ScanOnly' || library.ruleProfile === 'TrackCleanup') return false
   return !noEncodeProfiles.includes(library.ruleProfile) || !!library.targetVideoCodec?.trim()
 }
 

@@ -34,6 +34,7 @@ async function mockLibraries(page: Page, configuredLibrary = library, superResol
     const path = new URL(route.request().url()).pathname
     if (path === '/api/auth/status') return json(route, { required: false })
     if (path === '/api/setup') return json(route, { version: 1, completedStep: 5, currentStep: 5, stepCount: 5, completed: true })
+    if (path === '/api/processing-profiles') return json(route, [])
     if (path === '/api/libraries') return json(route, [currentLibrary])
     if (path === '/api/settings') return json(route, {
       remoteWorkersAvailable: false, remoteWorkersEnabled: false,
@@ -2329,4 +2330,30 @@ test('a library with originals still in Quarantine is kept, and the page says wh
     'Originals from this library that can still be restored: 3. Approve or restore them in Quarantine, then delete the library.')
   expect(asked).toContain('stops any unfinished jobs')
   await expect(page.getByText('Films', { exact: true }).first()).toBeVisible()
+})
+
+test('a reusable remux profile is applied only to the library draft until saved', async ({ page }) => {
+  await mockLibraries(page, { ...library, ruleProfile: 'ScanOnly' })
+  let profiles: unknown[] = []
+  await page.route('**/api/processing-profiles', route => {
+    if (route.request().method() === 'PUT') profiles = [route.request().postDataJSON()]
+    return json(route, profiles)
+  })
+  await page.goto('/#/libraries')
+  await page.getByText('Processing profiles', { exact: true }).click()
+  const panel = page.locator('[data-profiles]')
+  await panel.getByLabel('Name', { exact: true }).fill('MKV archive')
+  await panel.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('RemuxCleanup')
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'MKV archive', exact: true })).toBeVisible()
+  await page.goto('/#/libraries/1/configure')
+  const assign = page.locator('[data-profile-assignment]')
+  await assign.getByRole('combobox').selectOption({ label: 'MKV archive' })
+  await assign.getByRole('button', { name: 'Use profile' }).click()
+  const saved = page.waitForRequest(r => r.method() === 'PUT' && r.url().endsWith('/api/libraries/1'))
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click()
+  expect((await saved).postDataJSON()).toMatchObject({
+    name: 'Films', path: '/media/films', ruleProfile: 'RemuxCleanup', targetContainer: 'mkv',
+    autoEnqueueEnabled: false, autoReplace: false, targetVideoCodec: null,
+  })
 })

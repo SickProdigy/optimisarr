@@ -28,5 +28,8 @@ public enum RuleProfile
     /// Removes audio/subtitle tracks not in the library's kept languages, and nothing
     /// else: no re-encode, no container change. Streams are copied bit-identically.
     /// </summary>
-    TrackCleanup = 5
+    TrackCleanup = 5,
+
+    // Inventory and probing only. No processing has been assigned.
+    ScanOnly = 6
 }

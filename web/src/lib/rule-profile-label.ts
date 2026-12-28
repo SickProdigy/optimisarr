@@ -9,6 +9,7 @@ export function ruleProfileLabel(profile: string, m: Messages['libraries']): str
     ExperimentalAv1: m.profile_experimental_av1,
     RemuxCleanup: m.profile_remux_cleanup,
     ScottsSettings: m.profile_scotts_settings,
+    ScanOnly: m.scan_only,
     TrackCleanup: m.profile_track_cleanup,
   }
   return labels[profile] ?? profile

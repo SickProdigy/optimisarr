@@ -27,6 +27,18 @@ internal static class LibraryEndpoints
 {
     public static void MapLibraryEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/processing-profiles", (ProcessingProfileStore store, CancellationToken token) =>
+            store.ListAsync(token));
+
+        app.MapPut("/api/processing-profiles", async (ProcessingProfile profile, ProcessingProfileStore store, CancellationToken token) =>
+            await store.SaveAsync(profile, token) ? Results.NoContent() : Results.BadRequest());
+
+        app.MapDelete("/api/processing-profiles", async (string name, ProcessingProfileStore store, CancellationToken token) =>
+        {
+            await store.RemoveAsync(name, token);
+            return Results.NoContent();
+        });
+
         app.MapGet("/api/libraries", async (OptimisarrDbContext db, CancellationToken cancellationToken) =>
         {
             var libraries = await db.Libraries
@@ -121,6 +133,7 @@ internal static class LibraryEndpoints
             IHostEnvironment environment,
             CancellationToken cancellationToken) =>
         {
+            request = request with { RuleProfile = request.RuleProfile ?? nameof(RuleProfile.ScanOnly) };
             if (!LibraryRequestParser.TryParse(request, out var parsed, out var error))
             {
                 return ApiErrors.BadRequest("library.validation", error!);

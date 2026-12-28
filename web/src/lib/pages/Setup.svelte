@@ -58,7 +58,11 @@
   type SetupDraft = { encoderChoice: EncoderChoice }
 
   // Step 2: one small form. The full editor is in the library's settings after setup.
-  let form = $state<SaveLibrary>(newLibraryDefaults())
+  function inventoryDefaults(): SaveLibrary {
+    return { ...newLibraryDefaults(), ruleProfile: 'ScanOnly', videoQualityStrategy: 'Fixed', vmafQualityGateEnabled: false }
+  }
+
+  let form = $state<SaveLibrary>(inventoryDefaults())
   let editingId = $state<number | null>(null)
   let formOpen = $state(true)
   let formError = $state<string | null>(null)
@@ -88,7 +92,8 @@
 
   const w = $derived(i18n.m.wizard)
   const encoderNames: Record<SetupRecommendation['encoderMode'], string> = { Cpu: 'CPU', NvidiaNvenc: 'NVIDIA NVENC', AmdAmf: 'AMD AMF', IntelQsv: 'Intel Quick Sync', Vaapi: 'VAAPI' }
-  const stepNames = $derived([w.step_machine, w.step_library, w.step_apps, w.step_files, w.step_try])
+  const scanOnly = $derived(libraries.length > 0 && libraries.every(library => library.ruleProfile === 'ScanOnly'))
+  const stepNames = $derived([w.step_machine, w.step_library, w.step_apps, w.step_files, scanOnly ? i18n.m.libraries.scan_only : w.step_try])
   const settingsPlace = $derived(`${i18n.m.nav.settings} → ${i18n.m.settings.room_files}`)
   const missingTools = $derived(tools.filter((tool) => tool.required && !tool.available).map((tool) => tool.name))
   const requiredToolsReady = $derived(tools.length > 0 && missingTools.length === 0)
@@ -198,11 +203,6 @@
   })
 
   const kinds = $derived((options?.mediaTypes ?? ['Film', 'TV', 'Music', 'Photo']).filter((kind) => kind !== 'Other'))
-  const presets = $derived([
-    { profile: 'ConservativeHevc', info: i18n.m.presetInfo.balanced, recommended: true },
-    { profile: 'CompatibilityH264', info: i18n.m.presetInfo.compatibility, recommended: false },
-    { profile: 'ExperimentalAv1', info: i18n.m.presetInfo.efficiency, recommended: false },
-  ])
   const formComplete = $derived(form.name.trim() !== '' && form.path.trim() !== '')
   // The summary is worked out from the values Save would send, so it cannot promise anything else.
   const summaryLines = $derived(summariseLibrary(form, {
@@ -332,7 +332,7 @@
   }
 
   function startAdding() {
-    form = newLibraryDefaults()
+    form = inventoryDefaults()
     editingId = null
     formError = null
     formOpen = true
@@ -343,7 +343,7 @@
   // the defaults for its kind, so going back to film or TV brings the picture check back.
   function chooseKind(kind: string) {
     form = editingId === null
-      ? withMediaType({ ...newLibraryDefaults(), name: form.name, path: form.path, ruleProfile: form.ruleProfile }, kind)
+      ? withMediaType({ ...inventoryDefaults(), name: form.name, path: form.path, ruleProfile: form.ruleProfile }, kind)
       : withMediaType(form, kind)
   }
 
@@ -358,7 +358,7 @@
     editingId = null
     formError = null
     formOpen = libraries.length === 0
-    if (formOpen) form = newLibraryDefaults()
+    if (formOpen) form = inventoryDefaults()
   }
 
   async function saveLibrary() {
@@ -373,7 +373,7 @@
       const body = { ...form, name: form.name.trim(), path: form.path.trim() }
       const saved = editingId === null ? await api.createLibrary(body) : await api.updateLibrary(editingId, body)
       editingId = null
-      form = newLibraryDefaults()
+      form = inventoryDefaults()
       await setLibraries()
       // Reading the folder is all a scan does. A new library does not optimise by itself.
       void scanLibrary(saved.id)
@@ -741,26 +741,11 @@
                   <button class="btn" type="button" onclick={() => (pickingFolder = true)}>{w.browse}</button>
                 </div>
               </div>
-              {#if isVideoLibrary(form.mediaType)}
-                <fieldset>
-                  <legend class="label">{w.preset_legend}</legend>
-                  <div class="grid gap-2">
-                    {#each presets as preset (preset.profile)}
-                      <label class="choice flex cursor-pointer items-start gap-3 rounded-lg p-3 {form.ruleProfile === preset.profile ? 'choice-selected' : ''}">
-                        <input class="radio mt-1" type="radio" name="setup-preset" value={preset.profile} checked={form.ruleProfile === preset.profile}
-                          onchange={() => (form.ruleProfile = preset.profile)} aria-describedby={`setup-preset-${preset.profile}`} />
-                        <span class="min-w-0">
-                          <span class="font-semibold text-ink">{presetName(preset.profile, i18n.m)}</span>
-                          {#if preset.recommended}<span class="badge tone-accent ml-2">{w.preset_recommended}</span>{/if}
-                          <span id={`setup-preset-${preset.profile}`} class="mt-1 block text-sm leading-6 text-ink-3">{preset.info}</span>
-                        </span>
-                      </label>
-                    {/each}
-                  </div>
-                  <p class="mt-2 text-xs leading-5 text-ink-3">{w.preset_more}</p>
-                </fieldset>
+              {#if form.ruleProfile === 'ScanOnly'}
+                <p class="callout tone-info text-sm"><strong>{i18n.m.libraries.scan_only}</strong> · {i18n.m.libraries.scan_hint}</p>
+              {:else}
+                <LibrarySummary lines={summaryLines} headingId="setup-summary-heading" intro={t(w.summary_heading, { name: form.name.trim() || w.summary_unnamed })} />
               {/if}
-              <LibrarySummary lines={summaryLines} headingId="setup-summary-heading" intro={t(w.summary_heading, { name: form.name.trim() || w.summary_unnamed })} />
               {#if formError}<p class="callout tone-bad text-sm" role="alert">{formError}</p>{/if}
               <div class="flex flex-wrap gap-2">
                 <button class="btn btn-lg btn-primary" type="submit" disabled={savingLibrary}>{savingLibrary ? i18n.m.setup.saving : editingId === null ? w.add : w.save_changes}</button>
@@ -844,35 +829,40 @@
             </div>
           {/if}
         {:else}
-          <h1 tabindex="-1" class="page-title">{w.try_heading}</h1>
-          <p class="mt-2 max-w-2xl text-sm leading-6 text-ink-2" data-setup-try-intro>
-            {#if eligiblePage}{t(w.try_counts, { all: eligiblePage.counts.all.toLocaleString(), eligible: eligiblePage.counts.eligible.toLocaleString() })}{' '}{/if}{startNote}
-          </p>
-
-          {#if suggestions.length > 0}
-            <div class="mt-6 max-w-3xl divide-y divide-line-soft border-y border-line-soft" data-setup-suggestions>
-              {#each suggestions as suggestion (suggestion.file.id)}
-                {@const file = suggestion.file}
-                <article class="flex flex-wrap items-center gap-3 py-4" aria-label={suggestion.label}>
-                  <Thumbnail mediaFileId={file.id} />
-                  <div class="min-w-0 flex-1">
-                    <div class="text-xs font-semibold text-ink-3">{suggestion.label}</div>
-                    <div class="mt-0.5 break-words font-semibold text-ink">{file.relativePath.split(/[\\/]/).pop()}</div>
-                    <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
-                      <span>{formatSize(file.sizeBytes)}</span>
-                      {#if containerLabel(file.container, file.relativePath)}<span>{containerLabel(file.container, file.relativePath)}</span>{/if}
-                      {#if file.durationSeconds !== null}<span>{formatDuration(file.durationSeconds)}</span>{/if}
-                    </div>
-                  </div>
-                  <button class="btn flex-none" type="button" disabled={busy} onclick={() => void finish(`/inventory/optimise/${file.id}`)}>{i18n.m.onePlan.open}</button>
-                </article>
-              {/each}
-            </div>
-            <p class="mt-3 max-w-3xl text-xs leading-5 text-ink-3">{w.choose_note}</p>
-          {:else if eligiblePage && eligiblePage.counts.unprobed === 0 && !Object.values(scans).some((scan) => scan.state === 'scanning')}
-            <p class="callout tone-info mt-6 max-w-3xl text-sm leading-6" data-setup-try-none>{w.try_none}</p>
+          {#if scanOnly}
+            <h1 tabindex="-1" class="page-title">{i18n.m.libraries.scan_only}</h1>
+            <p class="callout tone-info mt-4">{i18n.m.libraries.scan_hint}</p>
           {:else}
-            <p class="mt-6 max-w-3xl text-sm text-ink-3" role="status" data-setup-try-waiting>{w.try_waiting}</p>
+            <h1 tabindex="-1" class="page-title">{w.try_heading}</h1>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-ink-2" data-setup-try-intro>
+              {#if eligiblePage}{t(w.try_counts, { all: eligiblePage.counts.all.toLocaleString(), eligible: eligiblePage.counts.eligible.toLocaleString() })}{' '}{/if}{startNote}
+            </p>
+
+            {#if suggestions.length > 0}
+              <div class="mt-6 max-w-3xl divide-y divide-line-soft border-y border-line-soft" data-setup-suggestions>
+                {#each suggestions as suggestion (suggestion.file.id)}
+                  {@const file = suggestion.file}
+                  <article class="flex flex-wrap items-center gap-3 py-4" aria-label={suggestion.label}>
+                    <Thumbnail mediaFileId={file.id} />
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs font-semibold text-ink-3">{suggestion.label}</div>
+                      <div class="mt-0.5 break-words font-semibold text-ink">{file.relativePath.split(/[\\/]/).pop()}</div>
+                      <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
+                        <span>{formatSize(file.sizeBytes)}</span>
+                        {#if containerLabel(file.container, file.relativePath)}<span>{containerLabel(file.container, file.relativePath)}</span>{/if}
+                        {#if file.durationSeconds !== null}<span>{formatDuration(file.durationSeconds)}</span>{/if}
+                      </div>
+                    </div>
+                    <button class="btn flex-none" type="button" disabled={busy} onclick={() => void finish(`/inventory/optimise/${file.id}`)}>{i18n.m.onePlan.open}</button>
+                  </article>
+                {/each}
+              </div>
+              <p class="mt-3 max-w-3xl text-xs leading-5 text-ink-3">{w.choose_note}</p>
+            {:else if eligiblePage && eligiblePage.counts.unprobed === 0 && !Object.values(scans).some((scan) => scan.state === 'scanning')}
+              <p class="callout tone-info mt-6 max-w-3xl text-sm leading-6" data-setup-try-none>{w.try_none}</p>
+            {:else}
+              <p class="mt-6 max-w-3xl text-sm text-ink-3" role="status" data-setup-try-waiting>{w.try_waiting}</p>
+            {/if}
           {/if}
           {#if eligiblePage && eligiblePage.counts.unprobed > 0}
             <p class="mt-3 max-w-3xl text-xs leading-5 text-ink-3" role="status">{plural(eligiblePage.counts.unprobed, w.still_reading_one, w.still_reading_other, eligiblePage.counts.unprobed.toLocaleString())}</p>

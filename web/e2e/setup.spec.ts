@@ -400,7 +400,7 @@ test('testing again announces completion, keeps focus and keeps the encoder choi
   await expect(page.getByRole('group', { name: 'Encoder' }).getByRole('button', { name: 'CPU only' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('a library is three fields and one preset, summarised from what will be saved, and read at once', async ({ page }) => {
+test('a new library scans without choosing a processing profile', async ({ page }) => {
   const calls = await mockSetup(page, { currentStep: 2, libraries: [] })
   await page.goto('/')
 
@@ -411,22 +411,15 @@ test('a library is three fields and one preset, summarised from what will be sav
   await form.getByLabel('Name').fill('TV')
   await form.getByRole('group', { name: 'What’s in it' }).getByRole('button', { name: 'TV', exact: true }).click()
   await form.getByLabel('Folder').fill('/media/tv')
-  await expect(form.getByRole('radio')).toHaveCount(3)
-  await expect(form.getByRole('radio', { name: /^Balanced/ })).toBeChecked()
-  const summary = form.locator('[data-library-summary]')
-  await expect(summary).toContainText('With these choices, for each file in TV, Optimisarr will:')
-  await expect(summary).not.toContainText('Edit opens every control')
-  await expect(summary.locator('[data-summary-line="video"]')).toContainText('HEVC')
-  await form.getByRole('radio', { name: /^Efficiency/ }).check()
-  await expect(summary.locator('[data-summary-line="video"]')).toContainText('AV1')
-  await expect(summary.locator('[data-summary-line="schedule"]')).toContainText('waits for you')
+  await expect(form.getByRole('radio')).toHaveCount(0)
+  await expect(form).toContainText('Scan only')
 
   await form.getByRole('button', { name: 'Add library', exact: true }).click()
 
   await expect(page.locator('[data-setup-library="1"]')).toContainText('/media/tv')
   await expect(page.locator('[data-setup-library="1"] [data-setup-scan]')).toHaveText('12 files found.')
   expect(calls.created).toHaveLength(1)
-  expect(calls.created[0]).toMatchObject({ name: 'TV', path: '/media/tv', mediaType: 'TV', ruleProfile: 'ExperimentalAv1', autoEnqueueEnabled: false, autoReplace: false })
+  expect(calls.created[0]).toMatchObject({ name: 'TV', path: '/media/tv', mediaType: 'TV', ruleProfile: 'ScanOnly', autoEnqueueEnabled: false, autoReplace: false })
   expect(calls.scans).toEqual([1])
   await expect(page.locator('[data-setup-library-form]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Add another library' })).toBeVisible()
@@ -838,7 +831,7 @@ for (const [kind, label] of [['Music', 'Music'], ['Photo', 'Photos']] as const) 
   })
 }
 
-test('going back from music to TV brings the picture check back', async ({ page }) => {
+test('switching from music to TV keeps onboarding scan only', async ({ page }) => {
   const calls = await mockSetup(page, { currentStep: 2, libraries: [] })
   await page.goto('/')
   const form = page.locator('[data-setup-library-form]')
@@ -852,7 +845,7 @@ test('going back from music to TV brings the picture check back', async ({ page 
   await form.getByRole('button', { name: 'Add library', exact: true }).click()
 
   await expect.poll(() => calls.created.length).toBe(1)
-  expect(calls.created[0]).toMatchObject({ mediaType: 'TV', videoQualityStrategy: 'AdaptiveVmaf', vmafQualityGateEnabled: true })
+  expect(calls.created[0]).toMatchObject({ mediaType: 'TV', ruleProfile: 'ScanOnly', videoQualityStrategy: 'Fixed', vmafQualityGateEnabled: false })
 })
 
 test('a library started but not added blocks Continue until it is added or cancelled', async ({ page }) => {

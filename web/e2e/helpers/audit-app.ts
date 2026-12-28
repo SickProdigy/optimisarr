@@ -87,6 +87,7 @@ export async function mockApp(page: Page) {
     })))
     if (path === '/api/queue/status') return json(route, fixtures.queue)
     if (path === '/api/libraries') return json(route, fixtures.libraries)
+    if (path === '/api/processing-profiles') return json(route, [])
     if (path === '/api/library-options') return json(route, fixtures.options)
     if (/^\/api\/libraries\/\d+\/access$/.test(path)) return json(route, {
       path: fixtures.library.path, exists: true, readable: true, writable: true, ok: true,

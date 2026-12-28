@@ -50,6 +50,16 @@ public sealed class CandidateEvaluatorTests
             BitsPerRawSample: bitsPerRawSample);
 
     [Fact]
+    public void Unassigned_libraries_never_produce_candidates_even_with_overrides()
+    {
+        Assert.True(Enum.TryParse<RuleProfile>("ScanOnly", out var profile));
+        var rules = Hevc with { Profile = profile };
+        foreach (var kind in Enum.GetValues<MediaKind>())
+            Assert.Equal(CandidateDecision.Skipped("Scan only. Assign a processing profile first."),
+                CandidateEvaluator.Evaluate(File(kind: kind), rules));
+    }
+
+    [Fact]
     public void A_lossless_audio_file_is_eligible_for_re_encode_to_aac()
     {
         var decision = CandidateEvaluator.Evaluate(AudioFile("flac"), Hevc);

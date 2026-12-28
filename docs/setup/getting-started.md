@@ -56,10 +56,11 @@ behind an authenticated reverse proxy; see [reverse proxy](reverse-proxy.md).
 ## First workflow
 
 1. Enable **Dry-run mode** in **Settings → Files & safety → Replacement and cleanup**.
-2. Add a library below `/data/media` and select its media type and rule profile.
+2. Add a library below `/data/media` and select its media type. First-run setup starts in **Scan only**.
 3. Scan it, if you added it after first-run setup, which scans for you. Newly found files are probed
    in the background.
-4. Review the explicit eligibility reason in **Inventory**.
+4. Open **Libraries → Configure**. Pick a preset or saved profile, select **Use profile**,
+   review the draft and save. Review eligibility in **Inventory** before queueing anything.
 5. Use **Preview** on one representative file to compare the original with the encoded result.
    Long video previews use a 60-second middle sample and label the verification report as
    segment-only; full queue jobs still encode and verify the whole file.
@@ -89,3 +90,27 @@ CPU and Intel Compose options, browser pairing, live monitoring and optional RAM
 Back up `/config/optimisarr.db` for Optimisarr state and keep independent media
 backups for anything irreplaceable. `/data/.optimisarr/trash` contains rollback originals after
 replacement, but entries can be approved or purged by retention policy.
+
+## Reusing video processing settings
+
+Expand **Processing profiles** on the Libraries page. Give a profile a unique name,
+choose a starting preset and save. For example, select **Remux / cleanup** and MKV
+to change the container without re-encoding video. Select a saved name to edit it.
+Saving under another name makes a copy. Names are case-insensitive.
+
+The profile sets a base preset, container, minimum file size and audio and subtitle
+language filters. Track cleanup only uses language filters. Leaving both filters
+empty keeps all tracks. These filters can remove tracks, so review the summary
+before saving. They do not set playback order.
+
+**Use profile** copies settings into a draft. Review existing library overrides, including
+automation and replacement settings, before saving. Editing or removing a template
+does not change libraries that have used it. Reapply the profile to update them.
+Scan only prevents new candidates. It does not cancel jobs already running.
+
+Back up `processing-profiles.json` alongside the database in the configuration directory.
+It holds reusable templates. Each library's applied settings remain in the database.
+
+Before downgrading to a version that predates **Scan only**, pause automation and
+assign a supported preset to every scan-only library, or restore your pre-upgrade
+configuration backup. Older versions cannot interpret the new profile name.

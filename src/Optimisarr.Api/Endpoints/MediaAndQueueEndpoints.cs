@@ -277,8 +277,13 @@ internal static class MediaAndQueueEndpoints
         app.MapPost("/api/media/{id:int}/preview", async (
             int id,
             PreviewService preview,
+            OptimisarrDbContext db,
             CancellationToken cancellationToken) =>
         {
+            if (await db.MediaFiles.AsNoTracking().AnyAsync(file => file.Id == id && file.Library != null
+                && file.Library.RuleProfile == RuleProfile.ScanOnly, cancellationToken))
+                return ApiErrors.Conflict("media.scanOnly", "Assign a processing profile before previewing a file.");
+
             var jobId = await preview.CreateAsync(id, cancellationToken);
             return jobId is null
                 ? ApiErrors.NotFound("media.previewUnavailable", $"No media file with id {id} (or it has no library).", new { id })

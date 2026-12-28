@@ -15,6 +15,9 @@ public static class CandidateEvaluator
 {
     public static CandidateDecision Evaluate(MediaProperties media, RuleSettings rules)
     {
+        if (rules.Profile == RuleProfile.ScanOnly)
+            return CandidateDecision.Skipped("Scan only. Assign a processing profile first.");
+
         // A file Optimisarr has already produced carries its fingerprint in the container
         // metadata. Honour it first and unconditionally: the mark travels with the file, so
         // this holds even on another machine or after the queue history has been cleared.

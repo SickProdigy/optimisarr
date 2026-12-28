@@ -226,6 +226,7 @@ builder.Services.AddHostedService<MediaProbeBatchWorker>();
 
 var configDirectory = ResolveConfigDirectory(builder.Environment);
 Directory.CreateDirectory(configDirectory);
+builder.Services.AddSingleton(new ProcessingProfileStore(configDirectory));
 builder.Services.AddSingleton(LogPaths.Resolve(configDirectory, builder.Environment));
 
 var databasePath = Path.Combine(configDirectory, "optimisarr.db");

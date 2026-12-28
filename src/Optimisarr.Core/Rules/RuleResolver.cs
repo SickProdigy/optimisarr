@@ -10,6 +10,7 @@ public static class RuleResolver
     public static RuleSettings Resolve(Domain.RuleProfile profile, RuleOverrides overrides)
     {
         var settings = RuleProfileDefaults.For(profile);
+        if (profile == Domain.RuleProfile.ScanOnly) return settings;
 
         // Track cleanup is a deliberately narrow, lossless contract. Do not let overrides left
         // behind by a previous encoding profile silently turn it into a transcode, remux, resize,

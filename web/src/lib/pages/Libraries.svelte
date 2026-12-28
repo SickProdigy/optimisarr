@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ProcessingProfiles from '../components/ProcessingProfiles.svelte'
+  import type { ProcessingProfile } from '../api'
   import { tick, untrack } from 'svelte'
   import { api, newLibraryDefaults, type Candidate, type Exclusion, type Library, type LibraryAccess, type LibraryOptions, type RuleProfileSpec, type SaveLibrary, type TargetFolderCheck, type WorkPlacement } from '../api'
   import { i18n, mediaTypeLabel, plural, t } from '../i18n/i18n.svelte'
@@ -718,7 +720,8 @@
   const isRemuxProfile = $derived(form.ruleProfile === 'RemuxCleanup')
   const isTrackCleanupProfile = $derived(form.ruleProfile === 'TrackCleanup')
   // Both no-encode profiles take the compatibility→efficiency slider out of play.
-  const isNoEncodeProfile = $derived(isRemuxProfile || isTrackCleanupProfile)
+  const inventoryOnly = $derived(form.ruleProfile === 'ScanOnly')
+  const isNoEncodeProfile = $derived(inventoryOnly || isRemuxProfile || isTrackCleanupProfile)
   // Track cleanup does nothing until at least one kept-language rule is set; surface
   // that honestly in the form rather than letting the operator save a no-op library.
   const trackCleanupNeedsLanguages = $derived(
@@ -807,12 +810,36 @@
       : { text: t(i18n.m.settingRow.from_preset, { preset: presetLabel }) }
   }
 
-  type ProcessingMode = 'encode' | 'remux' | 'track-cleanup'
+  type ProcessingMode = 'scan' | 'encode' | 'remux' | 'track-cleanup'
   const processingMode = $derived<ProcessingMode>(
-    isTrackCleanupProfile ? 'track-cleanup' : isRemuxProfile ? 'remux' : 'encode',
+    inventoryOnly ? 'scan' : isTrackCleanupProfile ? 'track-cleanup' : isRemuxProfile ? 'remux' : 'encode',
   )
 
+  function applyProfile(profile: ProcessingProfile) {
+    const wasUnassigned = inventoryOnly
+    form.ruleProfile = profile.preset
+    resetToPreset()
+    form.qualityCrf = null
+    form.targetContainer = profile.container
+    form.keepAudioLanguages = profile.audioLanguages
+    form.keepSubtitleLanguages = profile.subtitleLanguages
+    minSizeMb = profile.minimumBytes == null ? '' : profile.minimumBytes / BYTES_PER_MB
+    if (!encodeProfiles.includes(profile.preset)) {
+      setVideoQualityStrategy('Fixed')
+      setVmafMode('off')
+      form.videoAudioCodec = 'copy'
+      form.downmixToStereo = false
+      form.superResolutionEnabled = false
+      form.videoDownscaleHeight = null
+      form.maxFrameRate = null
+      form.cropBlackBars = false
+    } else if (wasUnassigned && showVideoOptions) {
+      setVideoQualityStrategy('AdaptiveVmaf')
+    }
+  }
+
   function setProcessingMode(mode: ProcessingMode) {
+    const wasUnassigned = inventoryOnly
     form.ruleProfile = mode === 'track-cleanup'
       ? 'TrackCleanup'
       : mode === 'remux'
@@ -820,6 +847,7 @@
         : encodeProfiles.includes(form.ruleProfile)
           ? form.ruleProfile
           : 'ConservativeHevc'
+    if (wasUnassigned && mode === 'encode') setVideoQualityStrategy('AdaptiveVmaf')
     if (mode !== 'encode') {
       // A saved codec re-encodes whatever the mode says, so a no-re-encode mode must not keep one.
       form.targetVideoCodec = null
@@ -1658,6 +1686,7 @@
   <!-- Add library is the list's one primary action. With no libraries yet the empty state
        carries it instead, so the page never shows the same accent fill twice. -->
   <PageHeader title={i18n.m.nav.libraries} subtitle={i18n.m.libraries.subtitle} actions={libraries.length > 0 ? addLibraryButton : undefined} />
+  <ProcessingProfiles />
 {:else}
   <PageHeader title={editorTitle} bind:headingEl={workflowHeading} headingProps={{ 'data-workflow-heading': true }}>
     {#snippet eyebrow()}
@@ -2636,6 +2665,7 @@
 {/snippet}
 
 {#snippet overviewPage()}
+  <ProcessingProfiles onapply={applyProfile} video={showVideoOptions} />
   <LibrarySummary lines={summaryLines} unsaved={isDirty} onedit={(topic: SummaryTopic) => goPage(topic)} />
   {#if editingId !== null && editingId > 0}
     <section class="card flex flex-wrap items-center gap-4 p-5 sm:p-6">
